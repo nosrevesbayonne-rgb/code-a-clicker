@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partage écran</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+  body{font-family:Arial,sans-serif;text-align:center;padding:30px}
+  button{padding:15px 30px;font-size:18px;background:#25D366;color:#fff;
+         border:0;border-radius:8px}
+  #topic{font-size:20px;font-weight:bold;color:#0a7}
+</style>
+</head>
+<body>
+<h2>Partage d'écran</h2>
+<p>Topic à saisir sur le PC : <span id="topic"></span></p>
+<button onclick="start()">Démarrer le partage</button>
+<video id="video" autoplay playsinline style="display:none"></video>
+<canvas id="canvas" style="display:none"></canvas>
+<p id="statut"></p>
+
+<script>
+const TOPIC = 'demo-ecran-' + Math.random().toString(36).slice(2, 8);
+document.getElementById('topic').textContent = TOPIC;
+
+let client;
+
+async function start() {
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 2 }
+    });
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    video.srcObject = stream;
+    await video.play();
+
+    client = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+    client.on('connect', () => {
+      document.getElementById('statut').textContent = '📡 Envoi vers le PC...';
+      setInterval(() => {
+        if (video.videoWidth === 0) return;
+        canvas.width = 480;
+        canvas.height = Math.round(video.videoHeight * 480 / video.videoWidth);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        client.publish(TOPIC, canvas.toDataURL('image/jpeg', 0.5));
+      }, 500);
+    });
+  } catch (e) {
+    alert('Partage refusé ou non supporté : ' + e.message);
+  }
+}
+</script>
+</body>
+</html>
